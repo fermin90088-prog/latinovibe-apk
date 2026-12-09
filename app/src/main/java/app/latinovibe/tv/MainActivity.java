@@ -123,6 +123,18 @@ public class MainActivity extends Activity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
+            public android.graphics.Bitmap getDefaultVideoPoster() {
+                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888);
+                b.eraseColor(Color.parseColor(BG));
+                return b;
+            }
+
+            @Override
+            public View getVideoLoadingProgressView() {
+                return new View(MainActivity.this);
+            }
+
+            @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (customView != null) {
                     callback.onCustomViewHidden();

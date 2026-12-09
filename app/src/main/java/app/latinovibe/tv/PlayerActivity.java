@@ -16,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -41,7 +42,7 @@ public class PlayerActivity extends Activity {
     private ExoPlayer player;
     private FrameLayout root;
     private SurfaceView surface;
-    private ProgressBar spinner;
+    private ImageView spinner;
     private LinearLayout top, bottom, seekRow, buttons;
     private TextView titleView, posView, durView, errorView, banner, btnPlay;
     private SeekBar seek;
@@ -122,8 +123,17 @@ public class PlayerActivity extends Activity {
         root.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> fit());
         root.setOnClickListener(v -> toggleOverlay());
 
-        spinner = new ProgressBar(this);
-        root.addView(spinner, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER));
+        spinner = new ImageView(this);
+        spinner.setImageResource(R.drawable.ic_launcher);
+        root.addView(spinner, new FrameLayout.LayoutParams(dp(110), dp(110), Gravity.CENTER));
+        android.animation.ObjectAnimator ax = android.animation.ObjectAnimator.ofFloat(spinner, View.SCALE_X, 1f, 1.15f);
+        android.animation.ObjectAnimator ay = android.animation.ObjectAnimator.ofFloat(spinner, View.SCALE_Y, 1f, 1.15f);
+        for (android.animation.ObjectAnimator a : new android.animation.ObjectAnimator[]{ax, ay}) {
+            a.setDuration(800);
+            a.setRepeatCount(android.animation.ObjectAnimator.INFINITE);
+            a.setRepeatMode(android.animation.ObjectAnimator.REVERSE);
+            a.start();
+        }
 
         // barra de arriba: titulo
         top = new LinearLayout(this);
@@ -293,7 +303,7 @@ public class PlayerActivity extends Activity {
                         }
                     }, 1500);
                 } else {
-                    showError(live ? "Este canal no emite ahora mismo" : "No se pudo reproducir este titulo ahora mismo");
+                    showError((live ? "Este canal no emite ahora mismo" : "No se pudo reproducir este titulo ahora mismo") + "\n(" + e.getErrorCodeName() + ")");
                 }
             }
         });
