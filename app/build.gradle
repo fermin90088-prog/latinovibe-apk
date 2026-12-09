@@ -10,10 +10,10 @@ android {
 
     defaultConfig {
         applicationId 'app.latinovibe.tv'
-        minSdk 21
+        minSdk 24
         targetSdk 34
         versionCode vcode
-        versionName "1.0." + vcode
+        versionName "2.0." + vcode
     }
 
     signingConfigs {

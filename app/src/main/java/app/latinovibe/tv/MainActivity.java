@@ -1,13 +1,20 @@
 package app.latinovibe.tv;
 
+import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -16,23 +23,42 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
 
-/** LatinoVibe: abre la web de LatinoVibe a pantalla completa (Android TV, Fire TV y móviles). */
+/** LatinoVibe: la web de LatinoVibe a pantalla completa en Android TV, Fire TV y moviles, con mando. */
 public class MainActivity extends Activity {
+    private static final String BG = "#09060F";
     private WebView web;
     private FrameLayout root;
+    private LinearLayout splash;
+    private ObjectAnimator pulseX, pulseY;
     private View customView;
     private WebChromeClient.CustomViewCallback customCallback;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private boolean splashGone = false;
+    private long lastBack = 0;
+
+    private int dp(int v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#09060F"));
+        root.setBackgroundColor(Color.parseColor(BG));
+
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#09060F"));
+        web.setBackgroundColor(Color.parseColor(BG));
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        buildSplash();
         setContentView(root);
 
         WebSettings s = web.getSettings();
@@ -40,7 +66,8 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " LatinoVibeApp/1.0");
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setUserAgentString(s.getUserAgentString() + " LatinoVibeApp/2.0");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -49,14 +76,20 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageFinished(WebView view, String url) {
+                ui.postDelayed(MainActivity.this::hideSplash, 900);
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    view.loadData(
-                        "<body style='background:#09060f;color:#e2e8f0;font-family:sans-serif;text-align:center;padding:12vh 24px'>"
-                            + "<h2 style='color:#fb923c'>Sin conexion</h2><p>Revisa tu internet y vuelve a abrir la app.</p>"
-                            + "<p><a style='color:#fff;background:#a855f7;padding:12px 28px;border-radius:99px;text-decoration:none' href='"
-                            + getString(R.string.start_url) + "'>Reintentar</a></p></body>",
-                        "text/html", "utf-8");
+                    hideSplash();
+                    view.loadDataWithBaseURL(getString(R.string.start_url),
+                        "<body style='background:#09060f;color:#e2e8f0;font-family:sans-serif;text-align:center;padding:14vh 24px'>"
+                            + "<h1 style='color:#fb923c'>Sin conexion</h1><p style='font-size:20px'>Revisa tu internet.</p>"
+                            + "<p><button autofocus onclick='location.href=\"" + getString(R.string.start_url) + "\"' "
+                            + "style='font-size:20px;color:#fff;background:#a855f7;border:0;padding:14px 36px;border-radius:99px'>Reintentar</button></p></body>",
+                        "text/html", "utf-8", null);
                 }
             }
 
@@ -94,7 +127,60 @@ public class MainActivity extends Activity {
         } else {
             web.loadUrl(getString(R.string.start_url));
         }
+        ui.postDelayed(this::hideSplash, 9000); // por si la pagina tarda
         hideSystemBars();
+    }
+
+    /** Pantalla de entrada con el logo latiendo mientras carga la web */
+    private void buildSplash() {
+        splash = new LinearLayout(this);
+        splash.setOrientation(LinearLayout.VERTICAL);
+        splash.setGravity(Gravity.CENTER);
+        splash.setBackgroundColor(Color.parseColor(BG));
+        splash.setClickable(true);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_launcher);
+        splash.addView(logo, new LinearLayout.LayoutParams(dp(128), dp(128)));
+
+        TextView name = new TextView(this);
+        name.setText("LATINOVIBE");
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setLetterSpacing(0.25f);
+        name.setPadding(0, dp(20), 0, dp(6));
+        splash.addView(name);
+
+        TextView sub = new TextView(this);
+        sub.setText("TV en vivo, peliculas y series");
+        sub.setTextColor(Color.parseColor("#94A3B8"));
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        splash.addView(sub);
+
+        root.addView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        pulseX = ObjectAnimator.ofFloat(logo, View.SCALE_X, 1f, 1.12f);
+        pulseY = ObjectAnimator.ofFloat(logo, View.SCALE_Y, 1f, 1.12f);
+        for (ObjectAnimator a : new ObjectAnimator[]{pulseX, pulseY}) {
+            a.setDuration(800);
+            a.setRepeatCount(ObjectAnimator.INFINITE);
+            a.setRepeatMode(ObjectAnimator.REVERSE);
+            a.setInterpolator(new AccelerateDecelerateInterpolator());
+            a.start();
+        }
+    }
+
+    private void hideSplash() {
+        if (splashGone || splash == null) return;
+        splashGone = true;
+        splash.animate().alpha(0f).setDuration(450).withEndAction(() -> {
+            if (pulseX != null) pulseX.cancel();
+            if (pulseY != null) pulseY.cancel();
+            root.removeView(splash);
+            splash = null;
+            web.requestFocus();
+        }).start();
     }
 
     private void hideSystemBars() {
@@ -131,23 +217,38 @@ public class MainActivity extends Activity {
         web.onResume();
     }
 
+    /** Atras: primero la web cierra lo que tenga abierto (ficha, reproductor); luego historial; luego salir con doble pulsacion */
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
             if (customView != null) {
                 web.getWebChromeClient().onHideCustomView();
                 return true;
             }
-            if (web.canGoBack()) {
-                web.goBack();
-                return true;
-            }
+            web.evaluateJavascript(
+                "(function(){var e=new CustomEvent('lv-back',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;})()",
+                value -> {
+                    if ("true".equals(value)) return;
+                    if (web.canGoBack()) {
+                        web.goBack();
+                    } else {
+                        long now = System.currentTimeMillis();
+                        if (now - lastBack < 2000) {
+                            finish();
+                        } else {
+                            lastBack = now;
+                            Toast.makeText(MainActivity.this, "Pulsa Atras otra vez para salir", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            return true;
         }
         return super.onKeyDown(keyCode, event);
     }
 
     @Override
     protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
         web.destroy();
         super.onDestroy();
     }
