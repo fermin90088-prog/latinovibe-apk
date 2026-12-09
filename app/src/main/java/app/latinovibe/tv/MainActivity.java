@@ -2,6 +2,7 @@ package app.latinovibe.tv;
 
 import android.animation.ObjectAnimator;
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.http.SslError;
@@ -15,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.animation.AccelerateDecelerateInterpolator;
+import android.webkit.JavascriptInterface;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -28,7 +30,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** LatinoVibe: la web de LatinoVibe a pantalla completa en Android TV, Fire TV y moviles, con mando. */
+/** LatinoVibe: la web de LatinoVibe a pantalla completa en Android TV, Fire TV y moviles, con mando y reproductor nativo. */
 public class MainActivity extends Activity {
     private static final String BG = "#09060F";
     private WebView web;
@@ -40,6 +42,25 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean splashGone = false;
     private long lastBack = 0;
+
+    /** Lo que la web puede pedirle a la app: abrir el reproductor nativo */
+    public class Bridge {
+        @JavascriptInterface
+        public void play(final String json, final int index, final String mode) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                i.putExtra("list", json);
+                i.putExtra("index", index);
+                i.putExtra("mode", mode);
+                startActivity(i);
+            });
+        }
+
+        @JavascriptInterface
+        public int version() {
+            return 3;
+        }
+    }
 
     private int dp(int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
@@ -67,7 +88,8 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " LatinoVibeApp/2.0");
+        s.setUserAgentString(s.getUserAgentString() + " LatinoVibeApp/3.0");
+        web.addJavascriptInterface(new Bridge(), "LVNative");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -127,7 +149,7 @@ public class MainActivity extends Activity {
         } else {
             web.loadUrl(getString(R.string.start_url));
         }
-        ui.postDelayed(this::hideSplash, 9000); // por si la pagina tarda
+        ui.postDelayed(this::hideSplash, 9000);
         hideSystemBars();
     }
 
@@ -217,7 +239,7 @@ public class MainActivity extends Activity {
         web.onResume();
     }
 
-    /** Atras: primero la web cierra lo que tenga abierto (ficha, reproductor); luego historial; luego salir con doble pulsacion */
+    /** Atras: primero la web cierra lo que tenga abierto; luego historial; luego salir con doble pulsacion */
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
