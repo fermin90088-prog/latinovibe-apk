@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LatinoVibe</string>
+    <!-- Dirección de la web de LatinoVibe que abre la app -->
+    <string name="start_url">https://latinovibe-2.glideos.app</string>
+</resources>

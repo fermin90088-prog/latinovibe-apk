@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.latinovibe.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.latinovibe.tv'
+        minSdk 21
+        targetSdk 34
+        versionCode (project.findProperty('vc') ?: '1').toInteger()
+        versionName '1.0.' + (project.findProperty('vc') ?: '1')
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('../keystore/latinovibe.jks')
+            storePassword 'latinovibe'
+            keyAlias 'latinovibe'
+            keyPassword 'latinovibe'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
