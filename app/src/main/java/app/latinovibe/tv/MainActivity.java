@@ -56,9 +56,15 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** La web avisa cuando ya pinto el menu: se quita la pantalla de entrada al momento */
+        @JavascriptInterface
+        public void ready() {
+            runOnUiThread(MainActivity.this::hideSplash);
+        }
+
         @JavascriptInterface
         public int version() {
-            return 3;
+            return 4;
         }
     }
 
@@ -99,7 +105,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                ui.postDelayed(MainActivity.this::hideSplash, 900);
+                ui.postDelayed(MainActivity.this::hideSplash, 2500);
             }
 
             @Override
@@ -161,7 +167,7 @@ public class MainActivity extends Activity {
         } else {
             web.loadUrl(getString(R.string.start_url));
         }
-        ui.postDelayed(this::hideSplash, 9000);
+        ui.postDelayed(this::hideSplash, 7000);
         hideSystemBars();
     }
 
@@ -175,16 +181,24 @@ public class MainActivity extends Activity {
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_launcher);
-        splash.addView(logo, new LinearLayout.LayoutParams(dp(128), dp(128)));
+        splash.addView(logo, new LinearLayout.LayoutParams(dp(112), dp(112)));
 
         TextView name = new TextView(this);
-        name.setText("LATINOVIBE");
+        name.setText("latinovibe");
         name.setTextColor(Color.WHITE);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
-        name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setLetterSpacing(0.25f);
-        name.setPadding(0, dp(20), 0, dp(6));
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 36);
+        name.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+        name.setLetterSpacing(-0.02f);
+        name.setPadding(0, dp(22), 0, dp(6));
         splash.addView(name);
+        // el nombre con el degradado de la marca: naranja, rosa y violeta
+        name.post(() -> {
+            float w = name.getPaint().measureText(name.getText().toString());
+            name.getPaint().setShader(new android.graphics.LinearGradient(0, 0, w, 0,
+                new int[]{Color.parseColor("#FB923C"), Color.parseColor("#EC4899"), Color.parseColor("#A855F7")},
+                null, android.graphics.Shader.TileMode.CLAMP));
+            name.invalidate();
+        });
 
         TextView sub = new TextView(this);
         sub.setText("TV en vivo, peliculas y series");
@@ -194,8 +208,8 @@ public class MainActivity extends Activity {
 
         root.addView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        pulseX = ObjectAnimator.ofFloat(logo, View.SCALE_X, 1f, 1.12f);
-        pulseY = ObjectAnimator.ofFloat(logo, View.SCALE_Y, 1f, 1.12f);
+        pulseX = ObjectAnimator.ofFloat(logo, View.SCALE_X, 1f, 1.06f);
+        pulseY = ObjectAnimator.ofFloat(logo, View.SCALE_Y, 1f, 1.06f);
         for (ObjectAnimator a : new ObjectAnimator[]{pulseX, pulseY}) {
             a.setDuration(800);
             a.setRepeatCount(ObjectAnimator.INFINITE);
@@ -208,7 +222,7 @@ public class MainActivity extends Activity {
     private void hideSplash() {
         if (splashGone || splash == null) return;
         splashGone = true;
-        splash.animate().alpha(0f).setDuration(450).withEndAction(() -> {
+        splash.animate().alpha(0f).setDuration(220).withEndAction(() -> {
             if (pulseX != null) pulseX.cancel();
             if (pulseY != null) pulseY.cancel();
             root.removeView(splash);
