@@ -195,8 +195,9 @@ public class MainActivity extends Activity {
         name.post(() -> {
             float w = name.getPaint().measureText(name.getText().toString());
             name.getPaint().setShader(new android.graphics.LinearGradient(0, 0, w, 0,
-                new int[]{Color.parseColor("#FB923C"), Color.parseColor("#EC4899"), Color.parseColor("#A855F7")},
-                null, android.graphics.Shader.TileMode.CLAMP));
+                new int[]{Color.parseColor("#FBBF24"), Color.parseColor("#F97316"), Color.parseColor("#EC4899"), Color.parseColor("#A855F7")},
+                new float[]{0f, 0.38f, 0.68f, 1f},
+                android.graphics.Shader.TileMode.CLAMP));
             name.invalidate();
         });
 
