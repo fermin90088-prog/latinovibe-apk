@@ -27,6 +27,9 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.common.VideoSize;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -51,6 +54,9 @@ public class PlayerActivity extends Activity {
     private boolean live;
     private boolean errorShown = false;
     private int retries = 0;
+    // via rapida de los canales: el video llega directo (MPEG-TS) y abre en 1-2 s; si no le vale al aparato se usa HLS
+    private boolean tsMode = false;
+    private int tsRetries = 0;
     private int vw = 0, vh = 0;
     private boolean overlayOn = false;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -265,6 +271,7 @@ public class PlayerActivity extends Activity {
             .setReadTimeoutMs(60000);
         player = new ExoPlayer.Builder(this)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
+            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(15000, 60000, 1000, 2500).build())
             .setSeekBackIncrementMs(10000)
             .setSeekForwardIncrementMs(10000)
             .build();
@@ -293,7 +300,40 @@ public class PlayerActivity extends Activity {
             }
 
             @Override
+            public void onTracksChanged(Tracks tracks) {
+                if (!tsMode) return;
+                // si el canal trae un audio o un video que este aparato no sabe reproducir, se pasa a HLS (que lo convierte)
+                boolean hasAudio = false, audioOk = false, hasVideo = false, videoOk = false;
+                for (Tracks.Group g : tracks.getGroups()) {
+                    if (g.getType() == C.TRACK_TYPE_AUDIO) {
+                        hasAudio = true;
+                        if (g.isSupported()) audioOk = true;
+                    } else if (g.getType() == C.TRACK_TYPE_VIDEO) {
+                        hasVideo = true;
+                        if (g.isSupported()) videoOk = true;
+                    }
+                }
+                if ((hasAudio && !audioOk) || (hasVideo && !videoOk)) load(false);
+            }
+
+            @Override
             public void onPlayerError(PlaybackException e) {
+                if (tsMode) {
+                    Throwable cause = e.getCause();
+                    boolean http = cause instanceof HttpDataSource.InvalidResponseCodeException;
+                    if (http || tsRetries >= 1) {
+                        load(false);
+                    } else {
+                        tsRetries++;
+                        ui.postDelayed(() -> {
+                            if (player != null) {
+                                player.prepare();
+                                player.play();
+                            }
+                        }, 800);
+                    }
+                    return;
+                }
                 if (retries < 2) {
                     retries++;
                     ui.postDelayed(() -> {
@@ -310,15 +350,26 @@ public class PlayerActivity extends Activity {
     }
 
     private void load() {
+        load(true);
+    }
+
+    private void load(boolean tryTs) {
         try {
             JSONObject o = list.getJSONObject(index);
             String name = o.optString("name", "");
             titleView.setText(name);
-            MediaItem item = new MediaItem.Builder()
-                .setUri(o.getString("url"))
-                .setMimeType(MimeTypes.APPLICATION_M3U8)
-                .setLiveConfiguration(new MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build())
-                .build();
+            String url = o.getString("url");
+            boolean ts = live && tryTs && url.contains("/app-api/manifest/");
+            tsMode = ts;
+            tsRetries = 0;
+            MediaItem.Builder mb = new MediaItem.Builder();
+            if (ts) {
+                mb.setUri(url.replace("/app-api/manifest/", "/app-api/live-ts/") + "?any=1").setMimeType(MimeTypes.VIDEO_MP2T);
+            } else {
+                mb.setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .setLiveConfiguration(new MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build());
+            }
+            MediaItem item = mb.build();
             retries = 0;
             hideError();
             spinner.setVisibility(View.VISIBLE);
